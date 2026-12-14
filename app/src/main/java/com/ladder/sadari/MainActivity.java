@@ -42,9 +42,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         web = new WebView(this);
-        web.setBackgroundColor(0xFFF5F4F0);
+        web.setBackgroundColor(0xFFF4F5F8);
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFFF5F4F0);
+        root.setBackgroundColor(0xFFF4F5F8);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
 

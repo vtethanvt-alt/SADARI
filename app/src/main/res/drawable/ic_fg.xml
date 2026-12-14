@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 사다리 모양 아이콘 (108dp 캔버스, 가운데 72dp가 안전 영역) -->
+<!-- 사다리 아이콘 (108dp 캔버스, 가운데 72dp가 안전 영역) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M38,32 L38,76 M54,32 L54,76 M70,32 L70,76" />
-    <path android:strokeColor="#FEE500" android:strokeWidth="4" android:strokeLineCap="round"
-        android:pathData="M38,42 L54,42 M54,54 L70,54 M38,66 L54,66" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round"
+        android:pathData="M39,34 L39,74 M54,34 L54,74 M69,34 L69,74" />
+    <path android:strokeColor="#FEE500" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M39,45 L54,45 M54,56 L69,56 M39,66 L54,66" />
 </vector>
