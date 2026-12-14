@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>원통형 사다리타기 — 결정론 시드</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Malgun Gothic',-apple-system,system-ui,sans-serif;background:#f5f4f0;color:#1a1a18}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:0 0 4px}
+.sub{font-size:12px;color:#6b6a65;margin-bottom:14px}
+.main{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.panel{flex:1 1 330px;min-width:290px;background:#fff;border:1px solid #e0ded8;border-radius:10px;padding:14px}
+.stage{flex:2 1 430px;min-width:290px;background:#fff;border:1px solid #e0ded8;border-radius:10px;padding:10px}
+.row{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+label{font-size:13px;color:#6b6a65;white-space:nowrap}
+textarea,input[type=text],input[type=date]{width:100%;padding:8px;font-size:14px;border:1px solid #d5d3cc;border-radius:6px;background:#fff;font-family:inherit}
+textarea{height:110px;resize:vertical;line-height:1.5}
+textarea:focus,input:focus{outline:2px solid #534AB7;outline-offset:-1px}
+button{height:36px;padding:0 12px;font-size:13px;border:1px solid #d5d3cc;border-radius:6px;background:#fff;cursor:pointer;color:#1a1a18}
+button:active{background:#eceae4}
+button.share{background:#FEE500;border-color:#e6ce00;font-weight:600}
+button.go{width:38px;min-width:38px;padding:0;font-weight:600}
+hr{border:0;border-top:1px solid #eceae4;margin:12px 0}
+.seedbox{background:#f7f6f2;border:1px solid #e6e4dd;border-radius:8px;padding:10px;font-size:12px;line-height:1.7;word-break:break-all}
+.seedbox b{font-size:15px;color:#534AB7;letter-spacing:.5px}
+.warn{color:#B03A6E;font-size:12px;line-height:1.6;margin-top:6px}
+.plist .row{margin-bottom:5px;flex-wrap:nowrap}
+.plist .nmv{flex:1;min-width:0;font-size:13px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .pzv{flex:1;min-width:0;font-size:13px;padding:2px 6px;border:1px solid #eceae4;border-radius:5px;text-align:center}
+.arrow{color:#a5a29a;font-size:13px}
+#info{font-size:12px;color:#6b6a65;line-height:1.5;margin-bottom:8px}
+#scroll{overflow:auto;max-height:62vh;border:1px solid #eceae4;border-radius:8px;background:#fbfaf7}
+.resrow{display:flex;align-items:baseline;gap:10px;padding:4px 2px;border-bottom:1px solid #f2f1ec;font-size:15px}
+.resrow:last-child{border-bottom:none}
+.reslabel{min-width:64px;font-weight:700;flex:none}
+.resname{color:#1a1a18}
+#out{margin-top:10px;min-height:22px}
+.hint{font-size:12px;color:#8a8781;margin-top:8px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>원통형 사다리타기</h1>
+<div class="sub">참가자 이름과 날짜만으로 사다리가 결정됩니다. 같은 멤버·같은 날짜면 누가 열어도 똑같은 사다리가 나옵니다.</div>
+
+<div class="main">
+  <div class="panel">
+    <div id="editArea">
+      <label>참가자 (한 줄에 한 명)</label>
+      <textarea id="namesIn" placeholder="김철수&#10;이순이&#10;박형구"></textarea>
+      <label style="display:block;margin-top:10px">결과 / 조 (한 줄에 하나, 예: 1조-1)</label>
+      <textarea id="prizesIn" placeholder="1조-1&#10;1조-2&#10;2조-1"></textarea>
+      <div class="row" style="margin-top:10px">
+        <label>날짜</label>
+        <input type="date" id="dateIn" style="flex:1">
+      </div>
+      <div class="row">
+        <button id="apply">사다리 생성</button>
+        <button class="share" id="share">카톡 링크 복사</button>
+      </div>
+    </div>
+
+    <div class="seedbox" id="seedbox"></div>
+    <div class="warn" id="warn"></div>
+
+    <hr>
+    <div class="row">
+      <button id="mode">원통으로 보기</button>
+      <button id="all">전체 결과</button>
+      <button id="clear">지우기</button>
+      <button id="png">이미지 저장</button>
+    </div>
+    <div class="row" id="rotRow" style="display:none">
+      <label>돌리기</label>
+      <input type="range" id="rot" min="0" max="360" step="5" value="20" style="flex:1;accent-color:#534AB7">
+      <span id="rotOut" style="font-size:13px;min-width:36px;text-align:right">20°</span>
+    </div>
+    <div class="plist" id="list"></div>
+    <div class="hint" id="hint">이름·상품·날짜 중 하나라도 다르면 시드가 달라져 전혀 다른 사다리가 됩니다.</div>
+  </div>
+
+  <div class="stage">
+    <div id="info"></div>
+    <div id="scroll"><div id="svgWrap"></div></div>
+    <div id="out"></div>
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+// ---- 앱(APK) 연동 ----
+// APP: 안드로이드 앱 안에서 실행 중이면 네이티브 브리지(window.Android)가 있음
+// WEB_URL: 이 HTML을 웹(예: GitHub Pages)에도 올렸다면 그 주소를 넣으면 공유 링크가 웹 주소로 만들어짐
+//          비워두면 앱 전용 링크(sadari://open#...)가 만들어짐
+var APP=(typeof window.Android!=='undefined'),
+    WEB_URL='';
+if(APP)document.getElementById('share').textContent='카톡으로 공유';
+
+var WRAPC='#D85A30',MAXROWS=5000,
+COLORS=['#534AB7','#D85A30','#2E7D5B','#B03A6E','#1F6FB0','#8A6D1F','#5C4033','#3F7A7A','#9B3B3B','#4A5D23','#6A4C93','#A0522D'],
+$=function(id){return document.getElementById(id);},
+list=$('list'),wrap=$('svgWrap'),info=$('info'),out=$('out'),
+rotEl=$('rot'),rotOut=$('rotOut'),rotRow=$('rotRow'),modeBtn=$('mode'),
+N=0,rows=[],names=[],prizes=[],dateStr='',canon='',seed=0,mult=1,cyl=false,sel=[],locked=false;
+
+function hash32(s){
+  var h=2166136261>>>0;
+  for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+  h^=h>>>16;h=Math.imul(h,2246822507)>>>0;
+  h^=h>>>13;h=Math.imul(h,3266489909)>>>0;
+  h^=h>>>16;return h>>>0;
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var rnd=Math.random;
+
+function codeSort(a,b){return a<b?-1:(a>b?1:0);}
+function prizeSort(a,b){
+  var na=parseFloat(a),nb=parseFloat(b),
+  ia=(''+na===a.trim()),ib=(''+nb===b.trim());
+  if(ia&&ib)return na-nb;
+  if(ia)return -1;
+  if(ib)return 1;
+  return codeSort(a,b);
+}
+function splitLines(t){
+  return t.split('\n').map(function(s){return s.replace(/\s+/g,' ').trim();}).filter(function(s){return s.length>0;});
+}
+function todayStr(){
+  var d=new Date();
+  return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2);
+}
+
+function mkPairs(n){if(n===2)return[[0,1]];var P=[];for(var i=0;i<n;i++)P.push([i,(i+1)%n]);return P;}
+function fixedMult(n){
+  var cap=Math.max(1,Math.floor(MAXROWS/(mkPairs(n).length*Math.pow(2,n))));
+  return Math.min(2,cap);
+}
+function mkRows(n,mu){
+  var P=mkPairs(n),per=Math.pow(2,n)*mu,a=[],k,m;
+  for(k=0;k<P.length;k++)for(m=0;m<per;m++)a.push(P[k]);
+  var K=Math.floor(rnd()*(2*n));
+  for(m=0;m<K;m++)a.push(P[Math.floor(rnd()*P.length)]);
+  for(var j=a.length-1;j>0;j--){var q=Math.floor(rnd()*(j+1)),t=a[j];a[j]=a[q];a[q]=t;}
+  a.per=per;return a;
+}
+function trace(arr,st){var p=st;for(var r=0;r<arr.length;r++){var a=arr[r][0],b=arr[r][1];if(p===a)p=b;else if(p===b)p=a;}return p;}
+
+function apply(){
+  var rawN=splitLines($('namesIn').value),
+      rawP=splitLines($('prizesIn').value),
+      d=$('dateIn').value;
+  dateStr=d?d.replace(/-/g,''):todayStr();
+
+  if(rawN.length<2){alert('참가자를 2명 이상 입력하세요.');return;}
+  if(rawN.length>12){alert('최대 12명까지 지원합니다.');return;}
+
+  names=rawN.slice().sort(codeSort);
+  N=names.length;
+
+  prizes=rawP.slice().sort(prizeSort);
+  while(prizes.length<N)prizes.push(String(prizes.length+1));
+  if(prizes.length>N)prizes=prizes.slice(0,N);
+
+  canon=names.join('|')+'#'+dateStr;
+  seed=hash32(canon);
+  rnd=mulberry32(seed);
+  mult=fixedMult(N);
+  rows=mkRows(N,mult);
+  sel=[];
+
+  var dup=[];
+  for(var i=1;i<N;i++)if(names[i]===names[i-1]&&dup.indexOf(names[i])<0)dup.push(names[i]);
+  $('warn').innerHTML=dup.length?('같은 이름이 있습니다: '+dup.join(', ')+' — 구분되게 고쳐주세요.'):'';
+
+  $('seedbox').innerHTML=
+    '정규 문자열<br><span style="color:#1a1a18">'+canon.replace(/</g,'&lt;')+'</span><br>'+
+    '시드 <b>'+seed+'</b>';
+
+  renderList();draw();
+  info.innerHTML='세로줄 '+N+'개 · 갈림길 '+mkPairs(N).length+'종류 × '+rows.per+'개 균등 · 총 '+rows.length+'줄';
+  out.innerHTML='';
+}
+
+function renderList(){
+  list.innerHTML='';
+  for(var i=0;i<N;i++){
+    var row=document.createElement('div');row.className='row';
+    var b=document.createElement('button');b.className='go';b.textContent=(i+1);b.dataset.go=i;
+    b.style.borderColor=COLORS[i%COLORS.length];b.style.color=COLORS[i%COLORS.length];
+    var n1=document.createElement('div');n1.className='nmv';n1.textContent=names[i];
+    var ar=document.createElement('span');ar.className='arrow';ar.textContent='→';
+    var p1=document.createElement('div');p1.className='pzv';p1.id='pz'+i;p1.textContent=prizes[i];
+    row.appendChild(b);row.appendChild(n1);row.appendChild(ar);row.appendChild(p1);
+    list.appendChild(row);
+  }
+}
+
+function pathFlat(start,x,TOP,rowH,W,H,col){
+  var c=start,d='M '+x(c)+' '+TOP;
+  for(var r=0;r<rows.length;r++){
+    var yy=(TOP+rowH+r*rowH).toFixed(1),a=rows[r][0],b=rows[r][1],t=null;
+    if(c===a)t=b;else if(c===b)t=a;
+    if(t!==null){
+      d+=' L '+x(c)+' '+yy;
+      if(Math.abs(t-c)===1)d+=' L '+x(t)+' '+yy;
+      else if(c>t)d+=' L '+W+' '+yy+' M 0 '+yy+' L '+x(t)+' '+yy;
+      else d+=' L 0 '+yy+' M '+W+' '+yy+' L '+x(t)+' '+yy;
+      c=t;
+    }
+  }
+  return '<path d="'+d+' L '+x(c)+' '+(H-18)+'" fill="none" stroke="'+col+'" stroke-width="3" stroke-linecap="round" opacity="0.85"/>';
+}
+
+function drawFlat(){
+  var avail=Math.max(300,(document.querySelector('.stage').clientWidth||420)-30),
+  COL=Math.max(44,Math.min(100,(avail-70)/N)),PADX=32,W=PADX*2+COL*N,
+  rowH=Math.max(2,Math.min(20,1000/rows.length)),
+  H=rows.length*rowH+rowH*2+46,TOP=28;
+  function x(i){return PADX+COL/2+i*COL;}
+  var s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  s+='<rect width="'+W+'" height="'+H+'" fill="#fbfaf7"/>';
+  s+='<rect x="0" y="0" width="'+PADX+'" height="'+H+'" fill="#FAECE7" opacity="0.6"/>';
+  s+='<rect x="'+(W-PADX)+'" y="0" width="'+PADX+'" height="'+H+'" fill="#FAECE7" opacity="0.6"/>';
+  var i,r;
+  for(i=0;i<N;i++){
+    s+='<line x1="'+x(i)+'" y1="'+TOP+'" x2="'+x(i)+'" y2="'+(H-18)+'" stroke="#9c988e" stroke-width="1.5"/>';
+    s+='<text x="'+x(i)+'" y="'+(TOP-9)+'" text-anchor="middle" font-size="13" fill="#6b6a65">'+(i+1)+'</text>';
+  }
+  for(r=0;r<rows.length;r++){
+    var y=(TOP+rowH+r*rowH).toFixed(1),p=rows[r];
+    if(N>2&&p[0]===N-1&&p[1]===0){
+      s+='<line x1="'+x(N-1)+'" y1="'+y+'" x2="'+W+'" y2="'+y+'" stroke="'+WRAPC+'" stroke-width="1.5"/>';
+      s+='<line x1="0" y1="'+y+'" x2="'+x(0)+'" y2="'+y+'" stroke="'+WRAPC+'" stroke-width="1.5"/>';
+    } else s+='<line x1="'+x(p[0])+'" y1="'+y+'" x2="'+x(p[1])+'" y2="'+y+'" stroke="#9c988e" stroke-width="1.3"/>';
+  }
+  for(i=0;i<sel.length;i++)s+=pathFlat(sel[i],x,TOP,rowH,W,H,COLORS[sel[i]%COLORS.length]);
+  return s+'</svg>';
+}
+
+function drawCyl(){
+  var avail=Math.max(300,(document.querySelector('.stage').clientWidth||420)-30),
+  W=Math.min(520,avail),cx=W/2,R=W/2-38,KK=0.3,RK=R*KK,PAD=RK+28,
+  rowH=Math.max(2,Math.min(18,900/rows.length)),
+  LEN=rows.length*rowH+rowH*2,H=LEN+PAD*2,
+  rot=parseInt(rotEl.value,10)*Math.PI/180;
+  function th(i){return 2*Math.PI*i/N+rot;}
+  function px(i){return cx+R*Math.sin(th(i));}
+  function dy(i){return -RK*Math.cos(th(i));}
+  function arc(i,j,y,col,wd,op){
+    return '<path d="M '+px(i).toFixed(1)+' '+(y+dy(i)).toFixed(1)+' A '+R.toFixed(1)+' '+RK.toFixed(1)+' 0 0 1 '+px(j).toFixed(1)+' '+(y+dy(j)).toFixed(1)+'" fill="none" stroke="'+col+'" stroke-width="'+wd+'" opacity="'+op+'"/>';
+  }
+  var s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">',i,r;
+  s+='<rect width="'+W+'" height="'+H+'" fill="#fbfaf7"/>';
+  s+='<ellipse cx="'+cx+'" cy="'+PAD+'" rx="'+R.toFixed(1)+'" ry="'+RK.toFixed(1)+'" fill="none" stroke="#e0ded8"/>';
+  s+='<ellipse cx="'+cx+'" cy="'+(PAD+LEN)+'" rx="'+R.toFixed(1)+'" ry="'+RK.toFixed(1)+'" fill="none" stroke="#e0ded8"/>';
+  var back=[],front=[];
+  for(r=0;r<rows.length;r++){
+    var y=PAD+rowH+r*rowH,a=rows[r][0],b=rows[r][1];
+    if(b!==(a+1)%N){var tm=a;a=b;b=tm;}
+    var dep=(Math.cos(th(a))+Math.cos(th(b)))/2;
+    (dep>0?back:front).push(arc(a,b,y,'#9c988e',1.2,dep>0?0.22:0.9));
+  }
+  s+=back.join('');
+  for(i=0;i<N;i++){
+    var fwd=Math.cos(th(i))<=0;
+    s+='<line x1="'+px(i).toFixed(1)+'" y1="'+(PAD+dy(i)).toFixed(1)+'" x2="'+px(i).toFixed(1)+'" y2="'+(PAD+LEN+dy(i)).toFixed(1)+'" stroke="#9c988e" stroke-width="'+(fwd?1.8:1.2)+'" opacity="'+(fwd?1:0.3)+'"/>';
+  }
+  s+=front.join('');
+  for(var q=0;q<sel.length;q++){
+    var c=sel[q],col=COLORS[c%COLORS.length],seg='';
+    seg+='<line x1="'+px(c).toFixed(1)+'" y1="'+(PAD+dy(c)).toFixed(1)+'" x2="'+px(c).toFixed(1)+'" y2="'+(PAD+rowH+dy(c)).toFixed(1)+'" stroke="'+col+'" stroke-width="2.6"/>';
+    for(r=0;r<rows.length;r++){
+      var yy=PAD+rowH+r*rowH,aa=rows[r][0],bb=rows[r][1],t=null;
+      if(c===aa)t=bb;else if(c===bb)t=aa;
+      if(t!==null){var lo=(bb===(aa+1)%N)?aa:bb,hi=(bb===(aa+1)%N)?bb:aa;seg+=arc(lo,hi,yy,col,2.6,0.9);c=t;}
+      var ny=(r===rows.length-1)?PAD+LEN:PAD+rowH+(r+1)*rowH;
+      seg+='<line x1="'+px(c).toFixed(1)+'" y1="'+(yy+dy(c)).toFixed(1)+'" x2="'+px(c).toFixed(1)+'" y2="'+(ny+dy(c)).toFixed(1)+'" stroke="'+col+'" stroke-width="2.6"/>';
+    }
+    s+=seg;
+  }
+  for(i=0;i<N;i++){
+    var f2=Math.cos(th(i))<=0;
+    s+='<circle cx="'+px(i).toFixed(1)+'" cy="'+(PAD+dy(i)).toFixed(1)+'" r="11" fill="#fff" stroke="#9c988e" opacity="'+(f2?1:0.5)+'"/>';
+    s+='<text x="'+px(i).toFixed(1)+'" y="'+(PAD+dy(i)+4).toFixed(1)+'" text-anchor="middle" font-size="12" fill="#1a1a18" opacity="'+(f2?1:0.5)+'">'+(i+1)+'</text>';
+  }
+  return s+'</svg>';
+}
+function draw(){if(!N)return;wrap.innerHTML=cyl?drawCyl():drawFlat();}
+
+function showResults(){
+  var k,html='';
+  for(k=0;k<N;k++)$('pz'+k).style.boxShadow='none';
+  if(!sel.length){out.innerHTML='';return;}
+
+  var bySlot=[];for(k=0;k<N;k++)bySlot.push(null);
+  for(var q=0;q<sel.length;q++){
+    var i=sel[q],g=trace(rows,i);
+    bySlot[g]=i;
+  }
+  for(var s=0;s<N;s++){
+    if(bySlot[s]===null)continue;
+    i=bySlot[s];
+    var c=COLORS[i%COLORS.length];
+    $('pz'+s).style.boxShadow='0 0 0 2px '+c;
+    html+='<div class="resrow"><span class="reslabel" style="color:'+c+'">'+prizes[s]+'</span><span class="resname">'+names[i]+'</span></div>';
+  }
+  out.innerHTML=html;
+}
+
+function buildLink(){
+  var base=APP?(WEB_URL||'sadari://open'):(location.origin+location.pathname);
+  return base+'#n='+encodeURIComponent(names.join('|'))
+    +'&p='+encodeURIComponent(prizes.join('|'))+'&d='+dateStr;
+}
+function readLink(){
+  var h=location.hash.slice(1);if(!h)return false;
+  var o={};h.split('&').forEach(function(kv){var a=kv.split('=');o[a[0]]=decodeURIComponent(a[1]||'');});
+  if(!o.n||!o.d)return false;
+  $('namesIn').value=o.n.split('|').join('\n');
+  $('prizesIn').value=(o.p||'').split('|').join('\n');
+  $('dateIn').value=o.d.slice(0,4)+'-'+o.d.slice(4,6)+'-'+o.d.slice(6,8);
+  apply();
+  locked=true;
+  $('editArea').style.display='none';
+  $('hint').innerHTML='공유받은 사다리입니다. 위 정규 문자열에 본인 이름과 오늘 날짜가 정확히 있는지 확인하세요.';
+  return true;
+}
+
+$('share').addEventListener('click',function(){
+  if(!N){alert('먼저 사다리를 생성하세요.');return;}
+  var url=buildLink(),btn=this;
+  if(APP){
+    // 앱: 안드로이드 공유창(카카오톡 등)으로 보냄. 앱이 없는 사람도 같은 값을 직접 넣으면 같은 사다리가 나옴
+    var d=dateStr.slice(0,4)+'-'+dateStr.slice(4,6)+'-'+dateStr.slice(6,8);
+    var txt='[원통형 사다리타기]\n날짜: '+d+'\n참가자: '+names.join(', ')+'\n결과: '+prizes.join(', ')+'\n시드: '+seed+'\n\n앱에서 열기: '+url;
+    window.Android.shareText(txt);
+    return;
+  }
+  function done(){btn.textContent='복사됨! 카톡에 붙여넣기';setTimeout(function(){btn.textContent='카톡 링크 복사';},2000);}
+  function fb(){
+    var ta=document.createElement('textarea');ta.value=url;ta.style.position='fixed';ta.style.opacity=0;
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');done();}catch(e){prompt('아래 주소를 복사하세요',url);}
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard&&location.protocol==='https:')navigator.clipboard.writeText(url).then(done,fb);else fb();
+});
+
+$('png').addEventListener('click',function(){
+  var svg=wrap.querySelector('svg');if(!svg)return;
+
+  if(sel.length!==N){
+    sel=[];for(var z=0;z<N;z++)sel.push(z);
+    draw();showResults();
+    svg=wrap.querySelector('svg');
+  }
+
+  var bySlot=[];for(var k=0;k<N;k++)bySlot.push(null);
+  for(var q=0;q<sel.length;q++){var gi=trace(rows,sel[q]);bySlot[gi]=sel[q];}
+
+  var src=new XMLSerializer().serializeToString(svg),
+  w=+svg.getAttribute('width'),hh=+svg.getAttribute('height'),
+  img=new Image();
+  img.onload=function(){
+    var LABEL_FONT='bold 16px sans-serif',NAME_FONT='16px sans-serif',
+    mctx=document.createElement('canvas').getContext('2d'),
+    maxLabelW=0,maxNameW=0,s;
+    mctx.font=LABEL_FONT;
+    for(s=0;s<N;s++){if(bySlot[s]===null)continue;maxLabelW=Math.max(maxLabelW,mctx.measureText(prizes[s]).width);}
+    mctx.font=NAME_FONT;
+    for(s=0;s<N;s++){if(bySlot[s]===null)continue;maxNameW=Math.max(maxNameW,mctx.measureText(names[bySlot[s]]).width);}
+
+    var padX=24,gapX=20,
+    contentW=padX*2+maxLabelW+gapX+maxNameW,
+    W2=Math.max(w,contentW),
+    ROW0=70,ROWH=34,BOTTOM=20,
+    listH=ROW0+Math.max(0,N-1)*ROWH+BOTTOM,
+    H2=hh+listH,
+    cv=document.createElement('canvas');
+    cv.width=W2*2;cv.height=H2*2;
+
+    var g=cv.getContext('2d');g.scale(2,2);
+    g.fillStyle='#fbfaf7';g.fillRect(0,0,W2,H2);
+    g.drawImage(img,(W2-w)/2,0,w,hh);
+    g.strokeStyle='#e0ded8';g.lineWidth=1;
+    g.beginPath();g.moveTo(padX,hh+14);g.lineTo(W2-padX,hh+14);g.stroke();
+    g.fillStyle='#1a1a18';g.font='bold 15px sans-serif';
+    g.fillText('추첨 결과',padX,hh+36);
+
+    var r=0;
+    for(s=0;s<N;s++){
+      if(bySlot[s]===null)continue;
+      var ii=bySlot[s],col=COLORS[ii%COLORS.length],yy=hh+ROW0+r*ROWH;
+      g.font=LABEL_FONT;g.fillStyle=col;g.fillText(prizes[s],padX,yy);
+      g.font=NAME_FONT;g.fillStyle='#1a1a18';g.fillText(names[ii],padX+maxLabelW+gapX,yy);
+      r++;
+    }
+
+    var fname='조추첨_'+seed+'.png',dataUrl=cv.toDataURL('image/png');
+    if(APP){
+      // 앱: 네이티브로 넘겨 갤러리(Pictures/사다리타기)에 저장
+      window.Android.savePng(dataUrl.split(',')[1],fname);
+      return;
+    }
+    var a=document.createElement('a');a.download=fname;
+    a.href=dataUrl;a.click();
+  };
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src);
+});
+
+list.addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b||b.dataset.go===undefined)return;
+  sel=[+b.dataset.go];draw();showResults();
+});
+$('all').addEventListener('click',function(){
+  if(!N)return;sel=[];for(var i=0;i<N;i++)sel.push(i);draw();showResults();
+});
+$('clear').addEventListener('click',function(){
+  sel=[];draw();out.innerHTML='';
+  for(var k=0;k<N;k++)$('pz'+k).style.boxShadow='none';
+});
+modeBtn.addEventListener('click',function(){
+  cyl=!cyl;modeBtn.textContent=cyl?'펼쳐서 보기':'원통으로 보기';
+  rotRow.style.display=cyl?'flex':'none';draw();
+});
+rotEl.addEventListener('input',function(){rotOut.textContent=rotEl.value+'°';draw();});
+$('apply').addEventListener('click',apply);
+window.addEventListener('resize',draw);
+// 앱이 이미 열린 상태에서 공유 링크로 다시 열리면 해시만 바뀌므로 새로 읽음
+window.addEventListener('hashchange',function(){location.reload();});
+
+var t=todayStr();
+$('dateIn').value=t.slice(0,4)+'-'+t.slice(4,6)+'-'+t.slice(6,8);
+if(!readLink()){
+  $('namesIn').value='김철수\n이순이\n박형구\n최용순';
+  $('prizesIn').value='1조-1\n1조-2\n2조-1\n3조-1';
+  apply();
+}
+})();
+</script>
+</body>
+</html>
